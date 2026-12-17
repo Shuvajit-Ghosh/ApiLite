@@ -1,0 +1,149 @@
+
+import { useState } from "react";
+import { CheckCircle2, Clock3, Copy, Check, } from "lucide-react";
+
+const sampleResponse = [
+    {
+        userId: 1,
+        id: 1,
+        title: "sunt aut facere repellat provident occaecati",
+        body: "quia et suscipit suscipit recusandae consequuntur expedita et cum",
+    },
+];
+
+function ResponseViewer({ response = null }) {
+    const [activeTab, setActiveTab] = useState("JSON");
+    const [copied, setCopied] = useState(false);
+
+    const data = response?.data ?? sampleResponse;
+    const status = response?.status ?? 200;
+    const duration = response?.durationMs ?? 245;
+
+    const formattedJson = typeof data === "string" ? data : JSON.stringify(data, null, 2);
+
+    const tabs = ["JSON", "Headers", "Cookies"];
+
+    const headerEntries = response?.headers
+        ? response.headers instanceof Headers
+            ? Array.from(response.headers.entries())
+            : Object.entries(response.headers)
+        : [["content-type", "application/json; charset=utf-8"]];
+
+    const copyResponse = async () => {
+        try {
+            await navigator.clipboard.writeText(formattedJson);
+            setCopied(true);
+        } catch (error) {
+            console.error("Unable to copy response:", error);
+        }
+    };
+
+    const isSuccess = status >= 200 && status < 300;
+
+    return (
+        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+
+            {/* Response Header */}
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50/80 px-5 py-4">
+
+                <div className="flex items-center gap-3">
+                    <CheckCircle2 size={28} className="text-blue-600" />
+
+                    <h2 className="text-lg font-semibold text-slate-900">
+                        Response
+                    </h2>
+
+                    {!response && (
+                        <span className="text-xs text-slate-400">
+                            Example preview
+                        </span>
+                    )}
+                </div>
+
+                <div className="flex items-center gap-5">
+
+                    <span
+                        className={`rounded-full px-4 py-2 text-sm font-semibold ${isSuccess
+                            ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`
+                        }> {status} {response?.statusText ?? (isSuccess ? "OK" : "Error")}
+                    </span>
+
+                    <div className="flex items-center gap-2 text-sm text-slate-700">
+                        <Clock3 size={19} />
+                        {duration} ms
+                    </div>
+
+                    <button type="button"
+                        onClick={copyResponse}
+                        className="rounded-lg p-2 text-slate-600 transition hover:bg-white hover:text-blue-600"
+                        aria-label="Copy response"
+                        title="Copy response JSON">{copied ? <Check size={20} /> : <Copy size={20} />}
+                    </button>
+
+                </div>
+            </div>
+
+            {/* Response Tabs */}
+            <div className="flex gap-6 border-b border-slate-200 px-5">
+
+                {tabs.map((tab) => (
+                    <button key={tab} type="button"
+                        onClick={() => setActiveTab(tab)}
+                        className={`border-b-2 px-2 py-4 text-sm font-medium transition ${activeTab === tab
+                            ? "border-blue-600 text-blue-600" : "border-transparent text-slate-600 hover:text-slate-900"}`}>
+                        {tab}
+                    </button>
+                ))}
+
+            </div>
+
+            {/* Response Content */}
+            <div className="min-h-72 overflow-x-auto bg-white">
+
+                {activeTab === "JSON" && (
+                    <div className="py-5 font-mono text-sm">
+                        {formattedJson.split("\n").map((line, index) => (
+                            <div key={index}
+                                className="grid min-w-max grid-cols-[48px_1fr] gap-4 px-4 leading-7">
+                                <span className="select-none text-right text-slate-400">
+                                    {index + 1}
+                                </span>
+
+                                <code className="whitespace-pre text-slate-700">
+                                    {line || " "}
+                                </code>
+                            </div>
+                        ))}
+                    </div>
+                )}
+
+                {activeTab === "Headers" && (
+                    <div className="space-y-3 p-5">
+                        {headerEntries.map(([key, value]) => (
+                            <div key={key}
+                                className="grid grid-cols-2 gap-4 border-b border-slate-100 pb-3 text-sm">
+                                <span className="font-medium text-slate-700">
+                                    {key}
+                                </span>
+
+                                <span className="break-all text-slate-500">
+                                    {String(value)}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+                )}
+
+                {activeTab === "Cookies" && (
+                    <div className="p-8 text-center text-sm text-slate-500">
+                        No cookies available in this preview.
+                    </div>
+                )}
+
+            </div>
+
+        </section>
+    );
+}
+
+export default ResponseViewer;
