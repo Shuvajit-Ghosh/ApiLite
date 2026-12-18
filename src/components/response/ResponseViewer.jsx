@@ -2,24 +2,24 @@
 import { useState } from "react";
 import { CheckCircle2, Clock3, Copy, Check, } from "lucide-react";
 
-const sampleResponse = [
-    {
-        userId: 1,
-        id: 1,
-        title: "sunt aut facere repellat provident occaecati",
-        body: "quia et suscipit suscipit recusandae consequuntur expedita et cum",
-    },
-];
+// const sampleResponse = [
+//     {
+//         userId: 1,
+//         id: 1,
+//         title: "sunt aut facere repellat provident occaecati",
+//         body: "quia et suscipit suscipit recusandae consequuntur expedita et cum",
+//     },
+// ];
 
 function ResponseViewer({ response = null }) {
     const [activeTab, setActiveTab] = useState("JSON");
     const [copied, setCopied] = useState(false);
 
-    const data = response?.data ?? sampleResponse;
+    const data = response?.data ?? null;
     const status = response?.status ?? 200;
     const duration = response?.durationMs ?? 245;
 
-    const formattedJson = typeof data === "string" ? data : JSON.stringify(data, null, 2);
+    const formattedJson = data === null ? "" : typeof data === "string" ? data : JSON.stringify(data, null, 2);
 
     const tabs = ["JSON", "Headers", "Cookies"];
 
@@ -100,44 +100,52 @@ function ResponseViewer({ response = null }) {
             {/* Response Content */}
             <div className="min-h-72 overflow-x-auto bg-white">
 
-                {activeTab === "JSON" && (
-                    <div className="py-5 font-mono text-sm">
-                        {formattedJson.split("\n").map((line, index) => (
-                            <div key={index}
-                                className="grid min-w-max grid-cols-[48px_1fr] gap-4 px-4 leading-7">
-                                <span className="select-none text-right text-slate-400">
-                                    {index + 1}
-                                </span>
+                {!response ? (
+                    <div className="flex min-h-72 items-center justify-center text-sm text-slate-400">
+                        Send a request to see the response here.
+                    </div>
+                ) : (
+                    <>
+                        {activeTab === "JSON" && (
+                            <div className="py-5 font-mono text-sm">
+                                {formattedJson.split("\n").map((line, index) => (
+                                    <div key={index}
+                                        className="grid min-w-max grid-cols-[48px_1fr] gap-4 px-4 leading-7">
+                                        <span className="select-none text-right text-slate-400">
+                                            {index + 1}
+                                        </span>
 
-                                <code className="whitespace-pre text-slate-700">
-                                    {line || " "}
-                                </code>
+                                        <code className="whitespace-pre text-slate-700">
+                                            {line || " "}
+                                        </code>
+                                    </div>
+                                ))}
                             </div>
-                        ))}
-                    </div>
-                )}
+                        )}
 
-                {activeTab === "Headers" && (
-                    <div className="space-y-3 p-5">
-                        {headerEntries.map(([key, value]) => (
-                            <div key={key}
-                                className="grid grid-cols-2 gap-4 border-b border-slate-100 pb-3 text-sm">
-                                <span className="font-medium text-slate-700">
-                                    {key}
-                                </span>
+                        {activeTab === "Headers" && (
+                            <div className="space-y-3 p-5">
+                                {headerEntries.map(([key, value]) => (
+                                    <div key={key}
+                                        className="grid grid-cols-2 gap-4 border-b border-slate-100 pb-3 text-sm">
+                                        <span className="font-medium text-slate-700">
+                                            {key}
+                                        </span>
 
-                                <span className="break-all text-slate-500">
-                                    {String(value)}
-                                </span>
+                                        <span className="break-all text-slate-500">
+                                            {String(value)}
+                                        </span>
+                                    </div>
+                                ))}
                             </div>
-                        ))}
-                    </div>
-                )}
+                        )}
 
-                {activeTab === "Cookies" && (
-                    <div className="p-8 text-center text-sm text-slate-500">
-                        No cookies available in this preview.
-                    </div>
+                        {activeTab === "Cookies" && (
+                            <div className="p-8 text-center text-sm text-slate-500">
+                                No cookies available in this preview.
+                            </div>
+                        )}
+                    </>
                 )}
 
             </div>

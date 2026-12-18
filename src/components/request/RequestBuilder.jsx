@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { ChevronDown, SlidersHorizontal, Layers, FileText, Plus, Trash2, Send, } from "lucide-react";
+import { ChevronDown, SlidersHorizontal, Layers, FileText, Plus, Trash2, Send, LoaderCircle } from "lucide-react";
 
 const methods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
@@ -10,7 +10,7 @@ const createRow = () => ({
     value: "",
 });
 
-function RequestBuilder({ onSendRequest }) {
+function RequestBuilder({ onSendRequest, isLoading = false }) {
     const [method, setMethod] = useState("GET");
 
     const [url, setUrl] = useState("https://jsonplaceholder.typicode.com/posts");
@@ -92,9 +92,10 @@ function RequestBuilder({ onSendRequest }) {
                 {/* Send Button */}
                 <button type="button"
                     onClick={handleSend}
-                    className="flex h-16 shrink-0 items-center justify-center gap-3 rounded-xl bg-blue-600 px-7 font-semibold text-white transition hover:bg-blue-700 active:scale-[0.98]">
-                    <Send size={20} />
-                    Send Request
+                    disabled={isLoading || !url.trim()}
+                    className="flex h-16 shrink-0 items-center justify-center gap-3 rounded-xl bg-blue-600 px-7 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">
+                    {isLoading ? (<LoaderCircle size={20} className="animate-spin" />) : (<Send size={20} />)}
+                    {isLoading ? "Sending..." : "Send Request"}
                 </button>
             </div>
 
