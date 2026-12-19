@@ -9,7 +9,7 @@ function Sidebar() {
     ];
 
     return (
-        <aside className="flex h-screen w-64 flex-col border-r border-slate-200 bg-white px-4 py-5 fixed">
+        <aside className="flex h-screen w-64 flex-col border-r border-slate-200 bg-white px-4 py-5 fixed inset-y-0 left-0 z-20 ">
 
             {/* Logo */}
             <div className="mb-10 flex items-center gap-3 px-2">

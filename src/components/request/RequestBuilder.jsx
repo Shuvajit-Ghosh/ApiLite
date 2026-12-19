@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { ChevronDown, SlidersHorizontal, Layers, FileText, Plus, Trash2, Send, LoaderCircle } from "lucide-react";
+import { ChevronDown, SlidersHorizontal, Layers, FileText, Plus, Trash2, Send, Square } from "lucide-react";
 
 const methods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
@@ -10,7 +10,7 @@ const createRow = () => ({
     value: "",
 });
 
-function RequestBuilder({ onSendRequest, isLoading = false }) {
+function RequestBuilder({ onSendRequest, onCancelRequest, isLoading = false }) {
     const [method, setMethod] = useState("GET");
 
     const [url, setUrl] = useState("https://jsonplaceholder.typicode.com/posts");
@@ -91,12 +91,24 @@ function RequestBuilder({ onSendRequest, isLoading = false }) {
 
                 {/* Send Button */}
                 <button type="button"
-                    onClick={handleSend}
-                    disabled={isLoading || !url.trim()}
-                    className="flex h-16 shrink-0 items-center justify-center gap-3 rounded-xl bg-blue-600 px-7 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">
-                    {isLoading ? (<LoaderCircle size={20} className="animate-spin" />) : (<Send size={20} />)}
-                    {isLoading ? "Sending..." : "Send Request"}
+                    onClick={isLoading ? onCancelRequest : handleSend}
+                    disabled={!isLoading && !url.trim()}
+                    className={`flex h-16 shrink-0 items-center justify-center gap-3 rounded-xl px-7 font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50 
+                        ${isLoading ? "bg-red-500 hover:bg-red-600" : "bg-blue-600 hover:bg-blue-700"}`}>
+                            
+                    {isLoading ? (
+                        <>
+                            <Square size={18} />
+                            Cancel Request
+                        </>
+                    ) : (
+                        <>
+                            <Send size={20} />
+                            Send Request
+                        </>
+                    )}
                 </button>
+
             </div>
 
             {/* Request Tabs */}

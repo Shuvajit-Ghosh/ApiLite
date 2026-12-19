@@ -12,7 +12,7 @@ export async function sendRequest(config, options = {}) {
 
     const { signal } = options;
 
-    // 1. Validate URL
+    // Validate URL
     if (!url?.trim()) {
         throw new Error("Please enter an API URL.");
     }
@@ -29,21 +29,21 @@ export async function sendRequest(config, options = {}) {
         throw new Error("Only HTTP and HTTPS URLs are supported.");
     }
 
-    // 2. Validate HTTP method
+    // Validate HTTP method
     const requestMethod = method.toUpperCase();
 
     if (!METHODS.includes(requestMethod)) {
         throw new Error("Unsupported HTTP method.");
     }
 
-    // 3. Add query parameters
+    // Add query parameters
     params.forEach(({ key, value }) => {
         if (key?.trim()) {
             requestUrl.searchParams.append(key.trim(), String(value ?? ""));
         }
     });
 
-    // 4. Prepare request headers
+    // Prepare headers
     const requestHeaders = new Headers();
 
     headers.forEach(({ key, value }) => {
@@ -52,10 +52,10 @@ export async function sendRequest(config, options = {}) {
         }
     });
 
-    // 5. Prepare request body
+    // Prepare JSON body
     let requestBody;
 
-    if (requestMethod !== "GET" && requestMethod !== "HEAD" && body.trim()) {
+    if (requestMethod !== "GET" && body.trim()) {
         try {
             JSON.parse(body);
         } catch {
@@ -72,7 +72,7 @@ export async function sendRequest(config, options = {}) {
         }
     }
 
-    // 6. Send request and measure response time
+    // Send request
     const startTime = performance.now();
 
     const response = await fetch(requestUrl.toString(), {
@@ -82,25 +82,25 @@ export async function sendRequest(config, options = {}) {
         signal,
     });
 
-    const durationMs = Math.round(performance.now() - startTime);
-
-    // 7. Read response
+    // Read response body
     const responseText = await response.text();
 
+    // Measure complete response time
+    const durationMs = Math.round(performance.now() - startTime);
+
+    // Parse JSON response
     let responseData = responseText;
 
     const contentType = response.headers.get("content-type") || "";
 
     if (responseText && (contentType.includes("application/json") || contentType.includes("+json"))) {
-
         try {
             responseData = JSON.parse(responseText);
         } catch {
-            // Preserve the original text if JSON parsing fails.
+            // Keep the original response if JSON parsing fails.
         }
     }
 
-    // 8. Return consistent response data
     return {
         status: response.status,
         statusText: response.statusText,

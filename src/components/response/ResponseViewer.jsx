@@ -16,8 +16,9 @@ function ResponseViewer({ response = null }) {
     const [copied, setCopied] = useState(false);
 
     const data = response?.data ?? null;
-    const status = response?.status ?? 200;
-    const duration = response?.durationMs ?? 245;
+    const status = response?.status;
+    const duration = response?.durationMs;
+    const isSuccess = response?.ok ?? false;
 
     const formattedJson = data === null ? "" : typeof data === "string" ? data : JSON.stringify(data, null, 2);
 
@@ -37,8 +38,6 @@ function ResponseViewer({ response = null }) {
             console.error("Unable to copy response:", error);
         }
     };
-
-    const isSuccess = status >= 200 && status < 300;
 
     return (
         <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -62,20 +61,26 @@ function ResponseViewer({ response = null }) {
 
                 <div className="flex items-center gap-5">
 
-                    <span
-                        className={`rounded-full px-4 py-2 text-sm font-semibold ${isSuccess
-                            ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`
-                        }> {status} {response?.statusText ?? (isSuccess ? "OK" : "Error")}
-                    </span>
+                    {response ? (
+                        <span className={`rounded-full px-4 py-2 text-sm font-semibold 
+                            ${isSuccess ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>
+                            {status} {response.statusText}
+                        </span>
+                    ) : (
+                        <span className="text-sm text-slate-400">
+                            Waiting for response
+                        </span>
+                    )}
 
                     <div className="flex items-center gap-2 text-sm text-slate-700">
                         <Clock3 size={19} />
-                        {duration} ms
+                        {response ? `${duration} ms` : "—"}
                     </div>
 
                     <button type="button"
                         onClick={copyResponse}
-                        className="rounded-lg p-2 text-slate-600 transition hover:bg-white hover:text-blue-600"
+                        disabled={!response}
+                        className="rounded-lg p-2 text-slate-600 transition hover:bg-white hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-40"
                         aria-label="Copy response"
                         title="Copy response JSON">{copied ? <Check size={20} /> : <Copy size={20} />}
                     </button>

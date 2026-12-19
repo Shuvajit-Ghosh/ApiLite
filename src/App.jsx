@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Sun } from "lucide-react";
 
 import Sidebar from "./components/layout/Sidebar";
@@ -13,28 +13,42 @@ function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const abortControllerRef = useRef(null);
+
   async function handleSendRequest(config) {
+    const controller = new AbortController();
+
+    abortControllerRef.current = controller;
+
     setIsLoading(true);
     setError("");
     setResponse(null);
 
     try {
-      const result = await sendRequest(config);
-
+      const result = await sendRequest(config, { signal: controller.signal, });
       setResponse(result);
-    } catch (error) {
-      console.error("API request failed:", error);
 
-      if (error instanceof TypeError) {
-        setError(
-          "Network request failed. Check the URL, internet connection, or CORS permissions."
-        );
+    } catch (error) {
+      if (error.name === "AbortError") {
+        setError("Request cancelled.");
+
+      } else if (error instanceof TypeError) {
+        setError("Unable to reach the API. Check your internet connection, URL, or the API's CORS permissions.");
+
       } else {
         setError(error.message || "Something went wrong.");
       }
+
     } finally {
-      setIsLoading(false);
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+        setIsLoading(false);
+      }
     }
+  }
+
+  function handleCancelRequest() {
+    abortControllerRef.current?.abort();
   }
 
   return (
@@ -57,16 +71,11 @@ function App() {
 
         <div className="space-y-6 p-6">
 
-          <RequestBuilder
-            onSendRequest={handleSendRequest}
-            isLoading={isLoading}
-          />
+          <RequestBuilder onSendRequest={handleSendRequest} onCancelRequest={handleCancelRequest} isLoading={isLoading} />
 
           {error && (
-            <div
-              role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-            >
+            <div role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
               {error}
             </div>
           )}
