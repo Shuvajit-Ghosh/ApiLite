@@ -1,6 +1,8 @@
 
 import { useState } from "react";
-import { ChevronDown, SlidersHorizontal, Layers, FileText, Plus, Trash2, Send, Square } from "lucide-react";
+import { ChevronDown, SlidersHorizontal, Layers, FileText, Plus, Trash2, Send, Square, ShieldCheck, BookmarkPlus } from "lucide-react";
+import JsonEditor from "../ui/JsonEditor";
+import SaveRequestModal from "../collections/SaveRequestModal";
 
 const methods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
@@ -10,25 +12,31 @@ const createRow = () => ({
     value: "",
 });
 
-function RequestBuilder({ onSendRequest, onCancelRequest, isLoading = false }) {
-    const [method, setMethod] = useState("GET");
+function RequestBuilder({ onSendRequest, onCancelRequest, isLoading = false,
+    collections = [], onSaveRequest, initialConfig = null, }) {
 
-    const [url, setUrl] = useState("https://jsonplaceholder.typicode.com/posts");
-
+    const [method, setMethod] = useState(initialConfig?.method ?? "GET");
+    const [url, setUrl] = useState(initialConfig?.url ?? "https://jsonplaceholder.typicode.com/posts");
     const [activeTab, setActiveTab] = useState("Params");
 
-    const [params, setParams] = useState([
-        { id: "param-1", key: "limit", value: "5" },
-    ]);
+    const [params, setParams] = useState(initialConfig?.params ?? [{ id: "param-1", key: "limit", value: "5" },]);
 
-    const [headers, setHeaders] = useState([]);
+    const [headers, setHeaders] = useState(initialConfig?.headers ?? []);
+    const [body, setBody] = useState(initialConfig?.body ?? "");
 
-    const [body, setBody] = useState("");
+    // Authentication Support
+    const [authType, setAuthType] = useState("none");
+    const [bearerToken, setBearerToken] = useState("");
+    const [username, setUsername] = useState("");
+    const [password, setPassword] = useState("");
+
+    const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
 
     const tabs = [
         { name: "Params", icon: SlidersHorizontal },
         { name: "Headers", icon: Layers },
         { name: "Body", icon: FileText },
+        { name: "Auth", icon: ShieldCheck },
     ];
 
     const updateRows = (updater) => {
@@ -56,7 +64,14 @@ function RequestBuilder({ onSendRequest, onCancelRequest, isLoading = false }) {
     };
 
     const handleSend = () => {
-        onSendRequest?.({ method, url, params, headers, body, });
+        onSendRequest?.({
+            method, url, params, headers, body, auth: {
+                type: authType,
+                token: bearerToken,
+                username,
+                password,
+            },
+        });
     };
 
     const currentRows = activeTab === "Params" ? params : headers;
@@ -95,7 +110,7 @@ function RequestBuilder({ onSendRequest, onCancelRequest, isLoading = false }) {
                     disabled={!isLoading && !url.trim()}
                     className={`flex h-16 shrink-0 items-center justify-center gap-3 rounded-xl px-7 font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50 
                         ${isLoading ? "bg-red-500 hover:bg-red-600" : "bg-blue-600 hover:bg-blue-700"}`}>
-                            
+
                     {isLoading ? (
                         <>
                             <Square size={18} />
@@ -107,6 +122,14 @@ function RequestBuilder({ onSendRequest, onCancelRequest, isLoading = false }) {
                             Send Request
                         </>
                     )}
+                </button>
+
+                <button type="button"
+                    onClick={() => setIsSaveModalOpen(true)}
+                    disabled={!url.trim() || isLoading}
+                    className="flex h-16 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50" >
+                    <BookmarkPlus size={19} />
+                    Save
                 </button>
 
             </div>
@@ -130,11 +153,94 @@ function RequestBuilder({ onSendRequest, onCancelRequest, isLoading = false }) {
             {/* Request Configuration Panel */}
             <div className="min-h-48 rounded-xl border border-slate-200 bg-slate-50/80 p-5">
 
-                {activeTab === "Body" ? (
-                    <textarea value={body}
-                        onChange={(e) => setBody(e.target.value)}
-                        placeholder={'{\n  "name": "John"\n}'}
-                        className="min-h-40 w-full resize-y rounded-lg border border-slate-200 bg-white p-4 font-mono text-sm text-slate-700 outline-none focus:border-blue-500" />
+                {activeTab === "Auth" ? (
+                    <div className="max-w-xl space-y-5">
+
+                        <div>
+                            <label className="mb-2 block text-sm font-medium text-slate-700">
+                                Authentication Type
+                            </label>
+
+                            <select value={authType}
+                                onChange={(e) => setAuthType(e.target.value)}
+                                className="h-12 w-full rounded-lg border border-slate-200 bg-white px-4 text-sm outline-none focus:border-blue-500">
+                                <option value="none">No Authentication</option>
+                                <option value="bearer">Bearer Token</option>
+                                <option value="basic">Basic Authentication</option>
+                            </select>
+                        </div>
+
+                        {authType === "bearer" && (
+                            <div>
+                                <label className="mb-2 block text-sm font-medium text-slate-700">
+                                    Bearer Token
+                                </label>
+
+                                <input type="password"
+                                    value={bearerToken}
+                                    onChange={(e) => setBearerToken(e.target.value)}
+                                    placeholder="Enter your bearer token"
+                                    autoComplete="off"
+                                    className="h-12 w-full rounded-lg border border-slate-200 bg-white px-4 text-sm outline-none focus:border-blue-500" />
+
+                                <p className="mt-2 text-xs text-slate-500">
+                                    Your token will be sent in the Authorization header.
+                                </p>
+                            </div>
+                        )}
+
+                        {authType === "basic" && (
+                            <div className="space-y-4">
+
+                                <div>
+                                    <label className="mb-2 block text-sm font-medium text-slate-700">
+                                        Username
+                                    </label>
+
+                                    <input type="text"
+                                        value={username}
+                                        onChange={(e) => setUsername(e.target.value)}
+                                        placeholder="Enter username"
+                                        autoComplete="off"
+                                        className="h-12 w-full rounded-lg border border-slate-200 bg-white px-4 text-sm outline-none focus:border-blue-500"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="mb-2 block text-sm font-medium text-slate-700">
+                                        Password
+                                    </label>
+
+                                    <input type="password"
+                                        value={password}
+                                        onChange={(e) => setPassword(e.target.value)}
+                                        placeholder="Enter password"
+                                        autoComplete="new-password"
+                                        className="h-12 w-full rounded-lg border border-slate-200 bg-white px-4 text-sm outline-none focus:border-blue-500"
+                                    />
+                                </div>
+
+                            </div>
+                        )}
+
+                    </div>
+
+                ) : activeTab === "Body" ? (
+                    <div className="space-y-3">
+
+                        <div className="flex items-center justify-between">
+                            <span className="text-sm font-medium text-slate-700">
+                                JSON Request Body
+                            </span>
+
+                            <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-600">
+                                application/json
+                            </span>
+                        </div>
+
+                        <JsonEditor value={body} onChange={setBody} height="220px" language="json" />
+
+                    </div>
                 ) : (
                     <>
                         {/* Column Labels */}
@@ -188,6 +294,19 @@ function RequestBuilder({ onSendRequest, onCancelRequest, isLoading = false }) {
                 )}
 
             </div>
+
+            {isSaveModalOpen && (
+                <SaveRequestModal isOpen={isSaveModalOpen} onClose={() => setIsSaveModalOpen(false)}
+                    collections={collections}
+                    onSaveRequest={onSaveRequest}
+                    config={{
+                        method,
+                        url,
+                        params,
+                        headers,
+                        body,
+                    }} />
+            )}
 
         </section>
     );

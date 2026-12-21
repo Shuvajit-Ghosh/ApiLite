@@ -8,6 +8,7 @@ export async function sendRequest(config, options = {}) {
         params = [],
         headers = [],
         body = "",
+        auth = { type: "none" },
     } = config;
 
     const { signal } = options;
@@ -51,6 +52,43 @@ export async function sendRequest(config, options = {}) {
             requestHeaders.set(key.trim(), String(value ?? ""));
         }
     });
+
+
+    // Authentication handling
+    const authType = auth?.type ?? "none";
+
+    const isLocalhost = [
+        "localhost",
+        "127.0.0.1",
+        "[::1]",
+    ].includes(requestUrl.hostname);
+
+    if (!["none", "bearer", "basic"].includes(authType)) {
+        throw new Error("Unsupported authentication type.");
+    }
+
+    if (authType !== "none" && requestUrl.protocol !== "https:" && !isLocalhost) {
+        throw new Error("Authentication credentials must be sent over HTTPS.");
+    }
+
+    if (authType === "bearer") {
+        if (!auth.token?.trim()) {
+            throw new Error("Please enter a bearer token.");
+        }
+        requestHeaders.set("Authorization", `Bearer ${auth.token.trim()}`);
+
+    } else if (authType === "basic") {
+        if (!auth.username?.trim()) {
+            throw new Error("Please enter a username.");
+        }
+
+        const credentials = `${auth.username}:${auth.password ?? ""}`;
+
+        const bytes = new TextEncoder().encode(credentials);
+        const binary = Array.from(bytes, byte => String.fromCharCode(byte)).join("");
+
+        requestHeaders.set("Authorization", `Basic ${btoa(binary)}`);
+    }
 
     // Prepare JSON body
     let requestBody;

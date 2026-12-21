@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import { CheckCircle2, Clock3, Copy, Check, } from "lucide-react";
+import JsonEditor from "../ui/JsonEditor";
 
 // const sampleResponse = [
 //     {
@@ -11,25 +12,60 @@ import { CheckCircle2, Clock3, Copy, Check, } from "lucide-react";
 //     },
 // ];
 
+// Helper function: Format response data
+function formatResponseData(data) {
+    if (data === null || data === undefined) {
+        return "";
+    }
+
+    if (typeof data === "string") {
+        try {
+            return JSON.stringify(JSON.parse(data), null, 2);
+        } catch {
+            return data;
+        }
+    }
+    return JSON.stringify(data, null, 2);
+}
+
+// Helper function: Detect JSON response
+function isJsonResponse(data) {
+    if (typeof data !== "string") {
+        return true;
+    }
+
+    try {
+        JSON.parse(data);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 function ResponseViewer({ response = null }) {
     const [activeTab, setActiveTab] = useState("JSON");
     const [copied, setCopied] = useState(false);
 
     const data = response?.data ?? null;
+
     const status = response?.status;
     const duration = response?.durationMs;
     const isSuccess = response?.ok ?? false;
 
-    const formattedJson = data === null ? "" : typeof data === "string" ? data : JSON.stringify(data, null, 2);
+    const formattedJson = response ? formatResponseData(data) : "";
+
+    const responseLanguage = isJsonResponse(data) ? "json" : "text";
 
     const tabs = ["JSON", "Headers", "Cookies"];
 
+    // Response headers
     const headerEntries = response?.headers
         ? response.headers instanceof Headers
             ? Array.from(response.headers.entries())
             : Object.entries(response.headers)
         : [["content-type", "application/json; charset=utf-8"]];
 
+    // Copy response
     const copyResponse = async () => {
         try {
             await navigator.clipboard.writeText(formattedJson);
@@ -51,12 +87,6 @@ function ResponseViewer({ response = null }) {
                     <h2 className="text-lg font-semibold text-slate-900">
                         Response
                     </h2>
-
-                    {!response && (
-                        <span className="text-xs text-slate-400">
-                            Example preview
-                        </span>
-                    )}
                 </div>
 
                 <div className="flex items-center gap-5">
@@ -111,23 +141,19 @@ function ResponseViewer({ response = null }) {
                     </div>
                 ) : (
                     <>
+                        {/* JSON Tab */}
                         {activeTab === "JSON" && (
-                            <div className="py-5 font-mono text-sm">
-                                {formattedJson.split("\n").map((line, index) => (
-                                    <div key={index}
-                                        className="grid min-w-max grid-cols-[48px_1fr] gap-4 px-4 leading-7">
-                                        <span className="select-none text-right text-slate-400">
-                                            {index + 1}
-                                        </span>
-
-                                        <code className="whitespace-pre text-slate-700">
-                                            {line || " "}
-                                        </code>
-                                    </div>
-                                ))}
-                            </div>
+                            formattedJson ? (
+                                <div className="p-4">
+                                    <JsonEditor value={formattedJson} readOnly={true} height="320px" language={responseLanguage} />
+                                </div>
+                            ) : (
+                                <div className="flex min-h-72 items-center justify-center text-sm text-slate-400">
+                                    The response body is empty.
+                                </div>
+                            )
                         )}
-
+                        {/* Headers Tab */}
                         {activeTab === "Headers" && (
                             <div className="space-y-3 p-5">
                                 {headerEntries.map(([key, value]) => (
@@ -144,10 +170,10 @@ function ResponseViewer({ response = null }) {
                                 ))}
                             </div>
                         )}
-
+                        {/* Cookies Tab */}
                         {activeTab === "Cookies" && (
                             <div className="p-8 text-center text-sm text-slate-500">
-                                No cookies available in this preview.
+                                Cookie details aren't accessible in this browser-based version.
                             </div>
                         )}
                     </>

@@ -1,0 +1,24 @@
+.json-editor-shell {
+    width: 100%;
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background-color: #ffffff;
+}
+
+.json-editor-shell .cm-editor {
+    height: 100%;
+    outline: none;
+}
+
+.json-editor-shell .cm-editor.cm-focused {
+    outline: none;
+}
+
+.json-editor-shell .cm-scroller {
+    line-height: 1.7;
+}
+
+.json-editor-shell .cm-gutters {
+    min-width: 42px;
+}
