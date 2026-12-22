@@ -19,14 +19,6 @@ export async function createCollection(collectionData) {
     return await db.collections.add(collectionData);
 }
 
-// Update a collection
-export async function updateCollection(id, updates) {
-    return await db.collections.update(id, {
-        ...updates,
-        updatedAt: Date.now(),
-    });
-}
-
 // Delete a collection and its saved requests
 export async function deleteCollection(id) {
     return await db.transaction(

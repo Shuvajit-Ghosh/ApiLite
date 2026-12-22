@@ -1,21 +1,16 @@
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Clock3, Copy, Check, } from "lucide-react";
 import JsonEditor from "../ui/JsonEditor";
 
-// const sampleResponse = [
-//     {
-//         userId: 1,
-//         id: 1,
-//         title: "sunt aut facere repellat provident occaecati",
-//         body: "quia et suscipit suscipit recusandae consequuntur expedita et cum",
-//     },
-// ];
-
 // Helper function: Format response data
 function formatResponseData(data) {
-    if (data === null || data === undefined) {
+    if (data === undefined) {
         return "";
+    }
+
+    if (data === null) {
+        return "null";
     }
 
     if (typeof data === "string") {
@@ -44,15 +39,32 @@ function isJsonResponse(data) {
 
 function ResponseViewer({ response = null }) {
     const [activeTab, setActiveTab] = useState("JSON");
-    const [copied, setCopied] = useState(false);
+    const [copiedText, setCopiedText] = useState(null);
+    const copyTimerRef = useRef(null);
 
-    const data = response?.data ?? null;
+    // Clean up the short-lived clipboard indicator timer on unmount.
+    useEffect(() => {
+        const timerRef = copyTimerRef;
+
+        return () => {
+            if (timerRef.current !== null) {
+                window.clearTimeout(timerRef.current);
+                timerRef.current = null;
+            }
+        };
+    }, []);
+
+    const data = response && Object.hasOwn(response, "data")
+        ? response.data
+        : undefined;
 
     const status = response?.status;
     const duration = response?.durationMs;
     const isSuccess = response?.ok ?? false;
 
     const formattedJson = response ? formatResponseData(data) : "";
+    // The copied state is tied to the current body, so a new response resets it naturally.
+    const copied = copiedText !== null && copiedText === formattedJson;
 
     const responseLanguage = isJsonResponse(data) ? "json" : "text";
 
@@ -68,8 +80,21 @@ function ResponseViewer({ response = null }) {
     // Copy response
     const copyResponse = async () => {
         try {
+            if (!navigator.clipboard?.writeText) {
+                throw new Error("Clipboard access is unavailable in this browser.");
+            }
+
             await navigator.clipboard.writeText(formattedJson);
-            setCopied(true);
+            setCopiedText(formattedJson);
+
+            if (copyTimerRef.current !== null) {
+                window.clearTimeout(copyTimerRef.current);
+            }
+
+            copyTimerRef.current = window.setTimeout(() => {
+                setCopiedText(null);
+                copyTimerRef.current = null;
+            }, 1500);
         } catch (error) {
             console.error("Unable to copy response:", error);
         }
@@ -119,17 +144,20 @@ function ResponseViewer({ response = null }) {
             </div>
 
             {/* Response Tabs */}
-            <div className="flex gap-6 border-b border-slate-200 px-5">
-
+            <div role="tablist" aria-label="Response views" className="flex gap-6 border-b border-slate-200 px-5">
                 {tabs.map((tab) => (
-                    <button key={tab} type="button"
+                    <button
+                        key={tab}
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === tab}
                         onClick={() => setActiveTab(tab)}
                         className={`border-b-2 px-2 py-4 text-sm font-medium transition ${activeTab === tab
-                            ? "border-blue-600 text-blue-600" : "border-transparent text-slate-600 hover:text-slate-900"}`}>
+                            ? "border-blue-600 text-blue-600" : "border-transparent text-slate-600 hover:text-slate-900"}`}
+                    >
                         {tab}
                     </button>
                 ))}
-
             </div>
 
             {/* Response Content */}

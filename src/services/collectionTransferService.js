@@ -8,10 +8,10 @@ import {
     getCollectionRequests,
     saveRequest,
 } from "./savedRequestService";
+import { LIMITS } from "../constants/limits";
 
 const MAX_IMPORT_FILE_SIZE = 5 * 1024 * 1024;
-const MAX_IMPORTED_REQUESTS = 250;
-const MAX_ROWS_PER_REQUEST = 100;
+const MAX_IMPORTED_REQUESTS = LIMITS.savedRequestsPerCollection;
 const MAX_BODY_LENGTH = 1024 * 1024;
 
 const ALLOWED_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
@@ -122,8 +122,14 @@ function validateImportRows(rows, fieldName) {
         return [];
     }
 
-    if (!Array.isArray(rows) || rows.length > MAX_ROWS_PER_REQUEST) {
-        throw new Error(`Invalid ${fieldName} in imported request.`);
+    const rowLimit = fieldName === "parameters"
+        ? LIMITS.paramsPerRequest
+        : LIMITS.headersPerRequest;
+
+    if (!Array.isArray(rows) || rows.length > rowLimit) {
+        throw new Error(
+            `${fieldName} cannot contain more than ${rowLimit} rows.`
+        );
     }
 
     return rows.map((row, index) => {

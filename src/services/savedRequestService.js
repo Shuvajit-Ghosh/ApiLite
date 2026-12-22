@@ -8,6 +8,7 @@ import {
 } from "../repositories/savedRequestRepository";
 
 import { getCollection } from "./collectionService";
+import { LIMITS } from "../constants/limits";
 
 const ALLOWED_METHODS = [
     "GET",
@@ -65,8 +66,16 @@ function validateRequestConfig(config) {
         throw new Error("Request parameters must be an array.");
     }
 
+    if ((config.params?.length ?? 0) > LIMITS.paramsPerRequest) {
+        throw new Error(`A request can contain at most ${LIMITS.paramsPerRequest} query parameters.`);
+    }
+
     if (config.headers !== undefined && !Array.isArray(config.headers)) {
         throw new Error("Request headers must be an array.");
+    }
+
+    if ((config.headers?.length ?? 0) > LIMITS.headersPerRequest) {
+        throw new Error(`A request can contain at most ${LIMITS.headersPerRequest} headers.`);
     }
 
     if (config.body !== undefined && typeof config.body !== "string") {
@@ -123,12 +132,33 @@ function sanitizeRows(rows = []) {
         }));
 }
 
-function sanitizeHeaders(headers = []) {
-    return sanitizeRows(headers);
+function redactSensitiveJson(value) {
+    if (Array.isArray(value)) return value.map(redactSensitiveJson);
+
+    if (value && typeof value === "object") {
+        return Object.fromEntries(
+            Object.entries(value).map(([key, item]) => [
+                key,
+                isSensitiveKey(key) ? "[REDACTED]" : redactSensitiveJson(item),
+            ])
+        );
+    }
+
+    return value;
 }
 
-function sanitizeParams(params = []) {
-    return sanitizeRows(params);
+function sanitizeBody(body = "") {
+    if (typeof body !== "string" || !body.trim()) return "";
+
+    try {
+        const parsed = JSON.parse(body);
+        // A JSON string can contain a secret without a descriptive property name.
+        if (typeof parsed === "string") return "";
+        return JSON.stringify(redactSensitiveJson(parsed), null, 2);
+    } catch {
+        // Request bodies in this version must be valid JSON to be sent.
+        return "";
+    }
 }
 
 // Get requests
@@ -159,6 +189,13 @@ export async function saveRequest({
 
     const requestName = validateRequestName(name);
     const method = validateRequestConfig(config);
+    const existingRequests = await getRequestsByCollection(collection.id);
+
+    if (existingRequests.length >= LIMITS.savedRequestsPerCollection) {
+        throw new Error(
+            `A collection can contain at most ${LIMITS.savedRequestsPerCollection} saved requests.`
+        );
+    }
 
     const now = Date.now();
 
@@ -167,9 +204,9 @@ export async function saveRequest({
         name: requestName,
         method,
         url: sanitizeUrl(config.url.trim()),
-        params: sanitizeParams(config.params),
-        headers: sanitizeHeaders(config.headers),
-        body: config.body || "",
+        params: sanitizeRows(config.params),
+        headers: sanitizeRows(config.headers),
+        body: sanitizeBody(config.body),
         createdAt: now,
         updatedAt: now,
     };

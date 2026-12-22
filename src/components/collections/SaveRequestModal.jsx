@@ -156,8 +156,8 @@ function SaveRequestModal({
                     )}
 
                     <p className="mb-5 text-xs text-slate-500">
-                        Authentication credentials are not saved. Check your URL
-                        and request body for secrets before saving.
+                        Authentication credentials are not saved. Common secret fields in
+                        JSON bodies are redacted. Each collection can contain up to 100 saved requests.
                     </p>
 
                     {/* Actions */}

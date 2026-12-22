@@ -1,4 +1,6 @@
 
+import { LIMITS } from "../constants/limits";
+
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
 export async function sendRequest(config, options = {}) {
@@ -12,6 +14,14 @@ export async function sendRequest(config, options = {}) {
     } = config;
 
     const { signal } = options;
+
+    if (!Array.isArray(params) || params.length > LIMITS.paramsPerRequest) {
+        throw new Error(`A request can contain at most ${LIMITS.paramsPerRequest} query parameters.`);
+    }
+
+    if (!Array.isArray(headers) || headers.length > LIMITS.headersPerRequest) {
+        throw new Error(`A request can contain at most ${LIMITS.headersPerRequest} headers.`);
+    }
 
     // Validate URL
     if (!url?.trim()) {

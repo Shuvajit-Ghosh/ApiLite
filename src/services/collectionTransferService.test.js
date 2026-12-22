@@ -242,6 +242,53 @@ describe("collection transfer service", () => {
             expect(createCollection).not.toHaveBeenCalled();
         });
 
+        it("rejects imports containing more than 100 saved requests", async () => {
+            const data = createImportData();
+            data.collection.requests = Array.from({ length: 101 }, (_, index) => ({
+                name: `Request ${index + 1}`,
+                method: "GET",
+                url: "https://example.com/items",
+                params: [],
+                headers: [],
+                body: "",
+                bodyOmitted: false,
+            }));
+
+            await expect(
+                importCollectionFromJson(createJsonFile(data))
+            ).rejects.toThrow("Invalid number of saved requests");
+
+            expect(createCollection).not.toHaveBeenCalled();
+        });
+
+        it("rejects imported requests with more than 50 parameters", async () => {
+            const data = createImportData();
+            data.collection.requests[0].params = Array.from({ length: 51 }, (_, index) => ({
+                key: `key-${index}`,
+                value: String(index),
+            }));
+
+            await expect(
+                importCollectionFromJson(createJsonFile(data))
+            ).rejects.toThrow("parameters cannot contain more than 50 rows");
+
+            expect(createCollection).not.toHaveBeenCalled();
+        });
+
+        it("rejects imported requests with more than 50 headers", async () => {
+            const data = createImportData();
+            data.collection.requests[0].headers = Array.from({ length: 51 }, (_, index) => ({
+                key: `X-Test-${index}`,
+                value: String(index),
+            }));
+
+            await expect(
+                importCollectionFromJson(createJsonFile(data))
+            ).rejects.toThrow("headers cannot contain more than 50 rows");
+
+            expect(createCollection).not.toHaveBeenCalled();
+        });
+
         it("rejects malformed JSON bodies before creating a collection", async () => {
             const data = createImportData();
             data.collection.requests[0].method = "POST";

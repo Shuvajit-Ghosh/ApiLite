@@ -1,15 +1,13 @@
-
 import {
     getAllCollections,
     getCollectionById,
     createCollection as createCollectionRecord,
-    updateCollection,
     deleteCollection as deleteCollectionRecord,
 } from "../repositories/collectionRepository";
+import { LIMITS } from "../constants/limits";
 
 const MAX_NAME_LENGTH = 50;
 
-// Validate collection name
 function validateCollectionName(name) {
     if (typeof name !== "string") {
         throw new Error("Collection name must be text.");
@@ -28,30 +26,25 @@ function validateCollectionName(name) {
     return trimmedName;
 }
 
-// Check for duplicate collection names
-async function checkDuplicateName(name, excludeId = null) {
+async function validateCollectionAvailability(name) {
     const collections = await getAllCollections();
-
     const normalizedName = name.toLowerCase();
 
-    const duplicate = collections.some((collection) => {
-        return (
-            collection.id !== excludeId &&
-            collection.name.trim().toLowerCase() === normalizedName
-        );
-    });
-
-    if (duplicate) {
+    if (collections.some((item) => item.name.trim().toLowerCase() === normalizedName)) {
         throw new Error("A collection with this name already exists.");
+    }
+
+    if (collections.length >= LIMITS.collections) {
+        throw new Error(
+            `You can create up to ${LIMITS.collections} collections. Delete an unused collection before creating another.`
+        );
     }
 }
 
-// Get all collections
 export async function getCollections() {
-    return await getAllCollections();
+    return getAllCollections();
 }
 
-// Get collection by ID
 export async function getCollection(id) {
     const collection = await getCollectionById(id);
 
@@ -62,14 +55,11 @@ export async function getCollection(id) {
     return collection;
 }
 
-// Create collection
 export async function createCollection(name) {
     const trimmedName = validateCollectionName(name);
-
-    await checkDuplicateName(trimmedName);
+    await validateCollectionAvailability(trimmedName);
 
     const now = Date.now();
-
     const collectionData = {
         name: trimmedName,
         createdAt: now,
@@ -77,40 +67,11 @@ export async function createCollection(name) {
     };
 
     const id = await createCollectionRecord(collectionData);
-
-    return {
-        id,
-        ...collectionData,
-    };
+    return { id, ...collectionData };
 }
 
-// Rename collection
-export async function renameCollection(id, newName) {
-    const existingCollection = await getCollection(id);
-
-    const trimmedName = validateCollectionName(newName);
-
-    await checkDuplicateName(trimmedName, id);
-
-    const updatedAt = Date.now();
-
-    await updateCollection(id, {
-        name: trimmedName,
-        updatedAt,
-    });
-
-    return {
-        ...existingCollection,
-        name: trimmedName,
-        updatedAt,
-    };
-}
-
-// Delete collection
 export async function deleteCollection(id) {
     const existingCollection = await getCollection(id);
-
     await deleteCollectionRecord(id);
-
     return existingCollection;
 }

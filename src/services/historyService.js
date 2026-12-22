@@ -8,35 +8,51 @@ import {
 
 const SENSITIVE_KEYS = /authorization|token|secret|password|passwd|session|jwt|api[_-]?key|cookie/i;
 
-// Remove sensitive query parameters from URLs
-function sanitizeUrl(url) {
-    try {
-        const parsedUrl = new URL(url);
+// Strip secrets even when the URL is incomplete or invalid.
+function sanitizeUrl(value) {
+    let url = String(value ?? "").replace(
+        /(https?:\/\/)[^/\s?#@]+(?::[^/\s?#@]*)?@/i,
+        "$1"
+    );
 
-        parsedUrl.username = "";
-        parsedUrl.password = "";
+    const hashIndex = url.indexOf("#");
+    const hash = hashIndex >= 0 ? url.slice(hashIndex) : "";
+    const withoutHash = hashIndex >= 0 ? url.slice(0, hashIndex) : url;
+    const queryIndex = withoutHash.indexOf("?");
 
-        for (const key of [...parsedUrl.searchParams.keys()]) {
-            if (SENSITIVE_KEYS.test(key)) {
-                parsedUrl.searchParams.delete(key);
+    if (queryIndex < 0) return url;
+
+    const base = withoutHash.slice(0, queryIndex);
+    const safeQuery = withoutHash
+        .slice(queryIndex + 1)
+        .split("&")
+        .filter((parameter) => {
+            const rawKey = parameter.split("=")[0];
+            let key = rawKey;
+
+            try {
+                key = decodeURIComponent(rawKey.replace(/\+/g, " "));
+            } catch {
+                // Retain the raw key if URL encoding is malformed.
             }
-        }
 
-        return parsedUrl.toString();
-    } catch {
-        return String(url ?? "");
-    }
+            return !SENSITIVE_KEYS.test(key);
+        })
+        .join("&");
+
+    return `${base}${safeQuery ? `?${safeQuery}` : ""}${hash}`;
 }
 
-// Remove sensitive headers and parameters
+// Remove sensitive headers and parameters.
 function sanitizeRows(rows = []) {
     if (!Array.isArray(rows)) return [];
 
     return rows
-        .filter(({ key }) => (
-            typeof key === "string" &&
-            !SENSITIVE_KEYS.test(key.trim())
-        ))
+        .filter((row) =>
+            row &&
+            typeof row.key === "string" &&
+            !SENSITIVE_KEYS.test(row.key.trim())
+        )
         .map(({ key, value }) => ({
             key,
             value: String(value ?? ""),
@@ -71,6 +87,11 @@ function sanitizeBody(body) {
 
     try {
         const parsedBody = JSON.parse(body);
+
+        // A top-level JSON string has no field name we can safely redact.
+        if (typeof parsedBody === "string") {
+            return "[Non-JSON body not saved]";
+        }
 
         return JSON.stringify(
             redactSecrets(parsedBody),

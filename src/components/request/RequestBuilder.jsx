@@ -1,8 +1,9 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown, SlidersHorizontal, Layers, FileText, Plus, Trash2, Send, Square, ShieldCheck, BookmarkPlus, } from "lucide-react";
 import JsonEditor from "../ui/JsonEditor";
 import SaveRequestModal from "../collections/SaveRequestModal";
+import { LIMITS } from "../../constants/limits";
 
 const methods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
@@ -12,8 +13,16 @@ const createRow = () => ({
     value: "",
 });
 
-function RequestBuilder({ onSendRequest, onCancelRequest, isLoading = false,
-    collections = [], onSaveRequest, initialConfig = null, }) {
+function RequestBuilder({
+    onSendRequest,
+    onCancelRequest,
+    isLoading = false,
+    collections = [],
+    onSaveRequest,
+    initialConfig = null,
+    tabId,
+    onConfigChange,
+}) {
 
     const [method, setMethod] = useState(initialConfig?.method ?? "GET");
     const [url, setUrl] = useState(initialConfig?.url ?? "https://jsonplaceholder.typicode.com/posts");
@@ -25,12 +34,24 @@ function RequestBuilder({ onSendRequest, onCancelRequest, isLoading = false,
     const [body, setBody] = useState(initialConfig?.body ?? "");
 
     // Authentication Support
-    const [authType, setAuthType] = useState("none");
+    const [authType, setAuthType] = useState(initialConfig?.auth?.type ?? "none");
     const [bearerToken, setBearerToken] = useState("");
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
 
     const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
+
+    // Report only non-secret request settings to the workspace autosave layer.
+    useEffect(() => {
+        onConfigChange?.(tabId, {
+            method,
+            url,
+            params,
+            headers,
+            body,
+            auth: { type: authType },
+        });
+    }, [tabId, method, url, params, headers, body, authType, onConfigChange]);
 
     const tabs = [
         { name: "Params", icon: SlidersHorizontal },
@@ -47,9 +68,16 @@ function RequestBuilder({ onSendRequest, onCancelRequest, isLoading = false,
         }
     };
 
-    const addRow = () => {
+    const currentRows = activeTab === "Params" ? params : headers;
+    const rowLimit = activeTab === "Params"
+        ? LIMITS.paramsPerRequest
+        : LIMITS.headersPerRequest;
+    const rowType = activeTab === "Params" ? "query parameters" : "headers";
+
+    function addRow() {
+        if (currentRows.length >= rowLimit) return;
         updateRows((rows) => [...rows, createRow()]);
-    };
+    }
 
     const updateRow = (id, field, value) => {
         updateRows((rows) =>
@@ -73,8 +101,6 @@ function RequestBuilder({ onSendRequest, onCancelRequest, isLoading = false,
             },
         });
     };
-
-    const currentRows = activeTab === "Params" ? params : headers;
 
     return (
         <section className="space-y-5">
@@ -283,13 +309,28 @@ function RequestBuilder({ onSendRequest, onCancelRequest, isLoading = false,
 
                         </div>
 
-                        {/* Add Button */}
-                        <button type="button"
-                            onClick={addRow}
-                            className="mt-5 flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600">
-                            <Plus size={18} />
-                            Add {activeTab === "Params" ? "Parameter" : "Header"}
-                        </button>
+                        {/* Keep request configuration rows within a practical limit. */}
+                        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                            <button
+                                type="button"
+                                onClick={addRow}
+                                disabled={currentRows.length >= rowLimit}
+                                className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                <Plus size={18} />
+                                Add {activeTab === "Params" ? "Parameter" : "Header"}
+                            </button>
+
+                            <span className="text-xs text-slate-500">
+                                {currentRows.length}/{rowLimit} {rowType}
+                            </span>
+                        </div>
+
+                        {currentRows.length >= rowLimit && (
+                            <p role="status" className="mt-2 text-xs text-amber-600">
+                                Maximum of {rowLimit} {rowType} reached for this request.
+                            </p>
+                        )}
                     </>
                 )}
 
