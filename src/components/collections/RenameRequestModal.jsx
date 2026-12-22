@@ -41,12 +41,12 @@ function RenameRequestModal({
     }
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-3 sm:items-center sm:p-4">
             <div
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="rename-request-title"
-                className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+                className="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-4 shadow-xl sm:max-h-[calc(100dvh-2rem)] sm:p-6"
             >
                 <div className="mb-6 flex items-center justify-between">
                     <div className="flex items-center gap-3">

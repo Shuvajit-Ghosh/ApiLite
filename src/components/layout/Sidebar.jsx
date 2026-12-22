@@ -12,6 +12,7 @@ import {
     Trash2,
     Download,
     Upload,
+    X,
 } from "lucide-react";
 
 import CollectionModal from "../collections/CollectionModal";
@@ -32,6 +33,8 @@ function Sidebar({
     onOpenWorkspace,
     onExportCollection,
     onImportCollection,
+    mobileOpen = false,
+    onCloseMobile,
 }) {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [expandedCollections, setExpandedCollections] = useState({});
@@ -108,22 +111,45 @@ function Sidebar({
 
     return (
         <>
-            <aside className="fixed inset-y-0 left-0 z-20 flex h-dvh w-64 shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-white px-4 py-5">
+            {mobileOpen && (
+                <button
+                    type="button"
+                    aria-label="Close navigation menu"
+                    onClick={onCloseMobile}
+                    className="fixed inset-0 z-30 bg-slate-950/45 lg:hidden"
+                />
+            )}
+
+            <aside
+                className={`fixed inset-y-0 left-0 z-40 flex h-dvh w-72 max-w-[85vw] shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-white px-3 py-4 transition-transform duration-200 sm:px-4 sm:py-5 lg:w-64 lg:translate-x-0 ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+                    }`}
+            >
                 {/* Keep branding and primary navigation fixed. */}
-                <div className="mb-8 flex shrink-0 items-center gap-3 px-2">
+                <div className="mb-6 flex shrink-0 items-center gap-3 px-2 sm:mb-8">
                     <div className="rounded-xl bg-blue-600 p-3 text-white">
                         <Code2 size={25} />
                     </div>
-                    <div>
+                    <div className="min-w-0 flex-1">
                         <h1 className="text-xl font-bold text-slate-900">ApiLite</h1>
                         <p className="text-xs text-slate-500">API Testing Tool</p>
                     </div>
+                    <button
+                        type="button"
+                        onClick={onCloseMobile}
+                        aria-label="Close navigation menu"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 lg:hidden"
+                    >
+                        <X size={19} />
+                    </button>
                 </div>
 
                 <nav className="shrink-0 space-y-2">
                     <button
                         type="button"
-                        onClick={onOpenWorkspace}
+                        onClick={() => {
+                            onOpenWorkspace?.();
+                            onCloseMobile?.();
+                        }}
                         className={`flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left font-medium transition ${activeView === "workspace"
                                 ? "bg-blue-50 text-blue-600"
                                 : "text-slate-600 hover:bg-slate-50"
@@ -215,7 +241,7 @@ function Sidebar({
                                                     onClick={() => handleDeleteCollection(collection)}
                                                     aria-label={`Delete ${collection.name}`}
                                                     title="Delete collection"
-                                                    className="rounded-md p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                                                    className="rounded-md p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100"
                                                 >
                                                     <Trash2 size={16} />
                                                 </button>
@@ -235,7 +261,10 @@ function Sidebar({
                                                             >
                                                                 <button
                                                                     type="button"
-                                                                    onClick={() => onLoadSavedRequest?.(request.id)}
+                                                                    onClick={() => {
+                                                                        onLoadSavedRequest?.(request.id);
+                                                                        onCloseMobile?.();
+                                                                    }}
                                                                     className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left"
                                                                 >
                                                                     <span
@@ -258,7 +287,7 @@ function Sidebar({
                                                                     </span>
                                                                 </button>
 
-                                                                <div className="flex shrink-0 items-center sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                                                                <div className="flex shrink-0 items-center lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100">
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => setEditingRequest(request)}
@@ -312,7 +341,10 @@ function Sidebar({
                 <div className="mt-4 shrink-0 space-y-2 border-t border-slate-200 pt-4">
                     <button
                         type="button"
-                        onClick={onOpenHistory}
+                        onClick={() => {
+                            onOpenHistory?.();
+                            onCloseMobile?.();
+                        }}
                         className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition ${activeView === "history"
                                 ? "bg-blue-50 text-blue-600"
                                 : "text-slate-600 hover:bg-slate-50"

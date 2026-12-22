@@ -11,12 +11,14 @@
 html,
 body,
 #root {
+    width: 100%;
     min-height: 100%;
 }
 
 body {
     margin: 0;
     min-width: 320px;
+    overflow-x: hidden;
     background: #f8fafc;
 }
 
@@ -232,4 +234,29 @@ html[data-theme="dark"] [class~="hover:bg-green-50"]:hover {
 
 html[data-theme="dark"] [class~="hover:bg-slate-50"]:hover {
     background-color: #263449 !important;
+}
+
+
+/* Horizontal tab rows remain touch-scrollable without showing a scrollbar. */
+.horizontal-scroll-clean {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    overscroll-behavior-inline: contain;
+}
+
+.horizontal-scroll-clean::-webkit-scrollbar {
+    display: none;
+}
+
+/* Prevent embedded editors and long URLs from widening small screens. */
+.json-editor-shell,
+.json-editor-shell .cm-editor,
+.json-editor-shell .cm-scroller {
+    max-width: 100%;
+}
+
+@media (max-width: 639px) {
+    .json-editor-shell .cm-content {
+        overflow-wrap: anywhere;
+    }
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Moon, Sun } from "lucide-react";
+import { Menu, Moon, Sun } from "lucide-react";
 
 import Sidebar from "./components/layout/Sidebar";
 import RequestBuilder from "./components/request/RequestBuilder";
@@ -114,6 +114,7 @@ function App() {
   const [activeView, setActiveView] = useState("workspace");
   const [appError, setAppError] = useState("");
   const [theme, setTheme] = useState(getInitialTheme);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const [requestTabs, setRequestTabs] = useState(() => [
     createTabRecord("request-1", "Request 1"),
@@ -133,6 +134,7 @@ function App() {
   const abortControllersRef = useRef(new Map());
   const closedTabsRef = useRef(new Set());
   const tabSequenceRef = useRef(2);
+  const requestLabelSequenceRef = useRef(2);
   const saveQueueRef = useRef(Promise.resolve());
   const saveVersionRef = useRef(0);
 
@@ -206,6 +208,13 @@ function App() {
             return match ? Math.max(next, Number(match[1]) + 1) : next;
           }, 2);
           tabSequenceRef.current = nextNumber;
+
+          // Restore the next visible Request N label independently from unique IDs.
+          const nextLabelNumber = restoredTabs.reduce((next, tab) => {
+            const match = tab.title.match(/^Request (\d+)$/);
+            return match ? Math.max(next, Number(match[1]) + 1) : next;
+          }, 2);
+          requestLabelSequenceRef.current = nextLabelNumber;
         }
 
         setWorkspaceLoadError("");
@@ -269,8 +278,9 @@ function App() {
   }
 
   function createRequestTab(title, config = DEFAULT_REQUEST_CONFIG) {
-    const number = tabSequenceRef.current++;
-    return createTabRecord(`request-${number}`, title || `Request ${number}`, config);
+    const idNumber = tabSequenceRef.current++;
+    const tabTitle = title || `Request ${requestLabelSequenceRef.current++}`;
+    return createTabRecord(`request-${idNumber}`, tabTitle, config);
   }
 
   function handleCreateRequestTab() {
@@ -304,7 +314,11 @@ function App() {
     const remainingTabs = requestTabs.filter((tab) => tab.id !== tabId);
 
     if (remainingTabs.length === 0) {
-      const newTab = createRequestTab();
+      // Keep the replacement tab label stable; closing an empty tab should not
+      // make the visible name climb from Request 1 to Request 2, Request 3, etc.
+      // The internal ID remains unique so late responses cannot target the new tab.
+      requestLabelSequenceRef.current = 2;
+      const newTab = createRequestTab("Request 1");
       setRequestTabs([newTab]);
       setActiveRequestTabId(newTab.id);
     } else {
@@ -479,6 +493,7 @@ function App() {
       setRequestTabs((current) => [...current, tab]);
       setActiveRequestTabId(tab.id);
       setActiveView("workspace");
+      setMobileSidebarOpen(false);
       setAppError("");
     } catch (error) {
       console.error("Unable to load saved request:", error);
@@ -543,6 +558,7 @@ function App() {
     setRequestTabs((current) => [...current, tab]);
     setActiveRequestTabId(tab.id);
     setActiveView("workspace");
+    setMobileSidebarOpen(false);
     setAppError("");
   }
 
@@ -577,8 +593,18 @@ function App() {
     setWorkspaceLoadAttempt((attempt) => attempt + 1);
   }
 
+  function handleOpenWorkspace() {
+    setActiveView("workspace");
+    setMobileSidebarOpen(false);
+  }
+
+  function handleOpenHistory() {
+    setActiveView("history");
+    setMobileSidebarOpen(false);
+  }
+
   return (
-    <div className="flex min-h-dvh bg-slate-50 text-slate-900">
+    <div className="min-h-dvh bg-slate-50 text-slate-900">
       <Sidebar
         collections={collections}
         onCreateCollection={handleCreateCollection}
@@ -589,17 +615,30 @@ function App() {
         onDeleteSavedRequest={handleDeleteSavedRequest}
         onDeleteCollection={handleDeleteCollection}
         activeView={activeView}
-        onOpenHistory={() => setActiveView("history")}
-        onOpenWorkspace={() => setActiveView("workspace")}
+        onOpenHistory={handleOpenHistory}
+        onOpenWorkspace={handleOpenWorkspace}
         onExportCollection={handleExportCollection}
         onImportCollection={handleImportCollection}
+        mobileOpen={mobileSidebarOpen}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
       />
 
-      <main className="ml-64 min-h-dvh min-w-0 flex-1 overflow-x-hidden">
-        <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-7 py-4">
-          <div>
-            <h1 className="font-semibold text-slate-900">Welcome to ApiLite</h1>
-            <p className="text-xs text-slate-500">Test your APIs here</p>
+      <main className="min-h-dvh min-w-0 overflow-x-hidden lg:ml-64">
+        <header className="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 py-3 sm:px-5 lg:px-7">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileSidebarOpen(true)}
+              aria-label="Open navigation menu"
+              aria-expanded={mobileSidebarOpen}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50 lg:hidden"
+            >
+              <Menu size={20} />
+            </button>
+            <div className="min-w-0">
+              <h1 className="truncate text-sm font-semibold text-slate-900 sm:text-base">Welcome to ApiLite</h1>
+              <p className="text-xs text-slate-500">Test your APIs here</p>
+            </div>
           </div>
 
           <button
@@ -607,7 +646,7 @@ function App() {
             onClick={() => setTheme((current) => current === "light" ? "dark" : "light")}
             aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
             title={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
-            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+            className="flex h-10 shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
           >
             {theme === "light" ? <Moon size={19} /> : <Sun size={19} />}
             <span className="hidden sm:inline">
@@ -617,7 +656,7 @@ function App() {
         </header>
 
         {(appError || workspaceLoadError || workspaceSaveError) && (
-          <div className="space-y-2 px-6 pt-4">
+          <div className="space-y-2 px-3 pt-3 sm:px-5 lg:px-6 lg:pt-4">
             {appError && (
               <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
                 {appError}
@@ -639,7 +678,7 @@ function App() {
           </div>
         )}
 
-        <div className="space-y-6 p-6">
+        <div className="min-w-0 space-y-4 p-3 sm:space-y-5 sm:p-4 lg:space-y-6 lg:p-6">
           {/* Keep inactive views mounted so each request editor keeps its local state. */}
           <section hidden={activeView !== "workspace"} className="space-y-6">
             {!workspaceReady && !workspaceLoadError ? (

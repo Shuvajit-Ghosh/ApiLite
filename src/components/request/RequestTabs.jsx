@@ -32,7 +32,7 @@ function RequestTabs({
         <div
             role="tablist"
             aria-label="Request tabs"
-            className="flex items-center gap-2 overflow-x-auto border-b border-slate-200"
+            className="flex min-w-0 max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain border-b border-slate-200 pb-px horizontal-scroll-clean"
         >
             {tabs.map((tab) => {
                 const active = activeTabId === tab.id;
@@ -41,7 +41,7 @@ function RequestTabs({
                 return (
                     <div
                         key={tab.id}
-                        className={`flex shrink-0 items-center rounded-t-lg border-b-2 ${active
+                        className={`flex min-w-0 shrink-0 items-center rounded-t-lg border-b-2 ${active
                                 ? "border-blue-600 bg-blue-50"
                                 : "border-transparent bg-white hover:bg-slate-50"
                             }`}
@@ -58,14 +58,14 @@ function RequestTabs({
                                     }}
                                     maxLength={40}
                                     aria-label="Request tab name"
-                                    className="m-1 w-32 rounded-md border border-blue-300 bg-white px-2 py-2 text-sm outline-none"
+                                    className="m-1 h-9 w-28 rounded-md border border-blue-300 bg-white px-2 text-sm outline-none sm:w-36"
                                 />
                                 <button
                                     type="button"
                                     onClick={() => saveRename(tab.id)}
                                     aria-label="Save tab name"
                                     title="Save name"
-                                    className="rounded-md p-1 text-green-600 hover:bg-green-50"
+                                    className="flex h-9 w-8 shrink-0 items-center justify-center rounded-md text-green-600 hover:bg-green-50"
                                 >
                                     <Check size={15} />
                                 </button>
@@ -74,7 +74,7 @@ function RequestTabs({
                                     onClick={cancelRename}
                                     aria-label="Cancel tab rename"
                                     title="Cancel"
-                                    className="rounded-md p-1 text-slate-400 hover:bg-slate-100"
+                                    className="flex h-9 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100"
                                 >
                                     <X size={15} />
                                 </button>
@@ -87,15 +87,15 @@ function RequestTabs({
                                     aria-selected={active}
                                     onClick={() => onActivate(tab.id)}
                                     title={tab.title}
-                                    className={`max-w-44 truncate px-4 py-3 text-sm font-medium ${active ? "text-blue-700" : "text-slate-600"
+                                    className={`flex min-w-0 max-w-[58vw] items-center truncate px-3 py-3 text-sm font-medium sm:max-w-44 sm:px-4 ${active ? "text-blue-700" : "text-slate-600"
                                         }`}
                                 >
-                                    {tab.title}
+                                    <span className="truncate">{tab.title}</span>
                                     {tab.isDirty && (
                                         <span
                                             aria-label="Unsaved changes"
                                             title="Unsaved changes"
-                                            className="ml-2 inline-block h-2 w-2 rounded-full bg-blue-600"
+                                            className="ml-2 inline-block h-2 w-2 shrink-0 rounded-full bg-blue-600"
                                         />
                                     )}
                                 </button>
@@ -104,7 +104,7 @@ function RequestTabs({
                                     onClick={() => startRename(tab)}
                                     aria-label={`Rename ${tab.title}`}
                                     title="Rename tab"
-                                    className="rounded-md p-1 text-slate-400 hover:bg-blue-100 hover:text-blue-600"
+                                    className="flex h-9 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-blue-100 hover:text-blue-600"
                                 >
                                     <Pencil size={13} />
                                 </button>
@@ -116,7 +116,7 @@ function RequestTabs({
                             onClick={() => onClose(tab.id)}
                             aria-label={`Close ${tab.title}`}
                             title="Close tab"
-                            className="mr-2 rounded-md p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                            className="mr-1 flex h-9 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600 sm:mr-2"
                         >
                             <X size={14} />
                         </button>
@@ -129,7 +129,7 @@ function RequestTabs({
                 onClick={onCreate}
                 aria-label="New request"
                 title="New request"
-                className="flex shrink-0 items-center justify-center rounded-lg p-2 text-slate-500 hover:bg-blue-50 hover:text-blue-600"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-600"
             >
                 <Plus size={19} />
             </button>

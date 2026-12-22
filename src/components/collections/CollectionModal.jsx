@@ -43,7 +43,7 @@ function CollectionModal({
     }
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-3 sm:items-center sm:p-4"
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget && !isSaving) {
                     onClose();
@@ -53,7 +53,7 @@ function CollectionModal({
             <div role="dialog"
                 aria-modal="true"
                 aria-labelledby="collection-modal-title"
-                className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl" >
+                className="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xl sm:max-h-[calc(100dvh-2rem)] sm:p-6" >
                 <div className="mb-6 flex items-start justify-between">
                     <div className="flex items-center gap-3">
                         <div className="rounded-xl bg-blue-50 p-3 text-blue-600">

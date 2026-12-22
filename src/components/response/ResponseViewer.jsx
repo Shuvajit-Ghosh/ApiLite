@@ -1,17 +1,11 @@
-
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Clock3, Copy, Check, } from "lucide-react";
+import { Check, CheckCircle2, Clock3, Copy, XCircle } from "lucide-react";
+
 import JsonEditor from "../ui/JsonEditor";
 
-// Helper function: Format response data
 function formatResponseData(data) {
-    if (data === undefined) {
-        return "";
-    }
-
-    if (data === null) {
-        return "null";
-    }
+    if (data === undefined) return "";
+    if (data === null) return "null";
 
     if (typeof data === "string") {
         try {
@@ -20,14 +14,16 @@ function formatResponseData(data) {
             return data;
         }
     }
-    return JSON.stringify(data, null, 2);
+
+    try {
+        return JSON.stringify(data, null, 2) ?? String(data);
+    } catch {
+        return String(data);
+    }
 }
 
-// Helper function: Detect JSON response
 function isJsonResponse(data) {
-    if (typeof data !== "string") {
-        return true;
-    }
+    if (typeof data !== "string") return true;
 
     try {
         JSON.parse(data);
@@ -37,12 +33,17 @@ function isJsonResponse(data) {
     }
 }
 
+function getHeaderEntries(headers) {
+    if (!headers) return [];
+    if (headers instanceof Headers) return Array.from(headers.entries());
+    return Object.entries(headers);
+}
+
 function ResponseViewer({ response = null }) {
     const [activeTab, setActiveTab] = useState("JSON");
     const [copiedText, setCopiedText] = useState(null);
     const copyTimerRef = useRef(null);
 
-    // Clean up the short-lived clipboard indicator timer on unmount.
     useEffect(() => {
         const timerRef = copyTimerRef;
 
@@ -57,35 +58,22 @@ function ResponseViewer({ response = null }) {
     const data = response && Object.hasOwn(response, "data")
         ? response.data
         : undefined;
-
-    const status = response?.status;
-    const duration = response?.durationMs;
+    const formattedBody = response ? formatResponseData(data) : "";
     const isSuccess = response?.ok ?? false;
-
-    const formattedJson = response ? formatResponseData(data) : "";
-    // The copied state is tied to the current body, so a new response resets it naturally.
-    const copied = copiedText !== null && copiedText === formattedJson;
-
+    const responseHeaders = getHeaderEntries(response?.headers);
+    const copied = copiedText !== null && copiedText === formattedBody;
     const responseLanguage = isJsonResponse(data) ? "json" : "text";
 
-    const tabs = ["JSON", "Headers", "Cookies"];
+    async function copyResponse() {
+        if (!response) return;
 
-    // Response headers
-    const headerEntries = response?.headers
-        ? response.headers instanceof Headers
-            ? Array.from(response.headers.entries())
-            : Object.entries(response.headers)
-        : [["content-type", "application/json; charset=utf-8"]];
-
-    // Copy response
-    const copyResponse = async () => {
         try {
             if (!navigator.clipboard?.writeText) {
                 throw new Error("Clipboard access is unavailable in this browser.");
             }
 
-            await navigator.clipboard.writeText(formattedJson);
-            setCopiedText(formattedJson);
+            await navigator.clipboard.writeText(formattedBody);
+            setCopiedText(formattedBody);
 
             if (copyTimerRef.current !== null) {
                 window.clearTimeout(copyTimerRef.current);
@@ -98,53 +86,60 @@ function ResponseViewer({ response = null }) {
         } catch (error) {
             console.error("Unable to copy response:", error);
         }
-    };
+    }
+
+    const tabs = ["JSON", "Headers", "Cookies"];
 
     return (
-        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-
-            {/* Response Header */}
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50/80 px-5 py-4">
-
+        <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            {/* Stack response status and metadata on phones to avoid horizontal overflow. */}
+            <div className="flex flex-col gap-3 bg-slate-50/80 px-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                 <div className="flex items-center gap-3">
-                    <CheckCircle2 size={28} className="text-blue-600" />
-
-                    <h2 className="text-lg font-semibold text-slate-900">
-                        Response
-                    </h2>
+                    {isSuccess ? (
+                        <CheckCircle2 size={24} className="shrink-0 text-emerald-600 sm:size-7" />
+                    ) : (
+                        <XCircle size={24} className="shrink-0 text-slate-400 sm:size-7" />
+                    )}
+                    <h2 className="text-lg font-semibold text-slate-900">Response</h2>
                 </div>
 
-                <div className="flex items-center gap-5">
-
+                <div className="flex flex-wrap items-center gap-2 sm:gap-4">
                     {response ? (
-                        <span className={`rounded-full px-4 py-2 text-sm font-semibold 
-                            ${isSuccess ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>
-                            {status} {response.statusText}
+                        <span
+                            className={`rounded-full px-3 py-1.5 text-xs font-semibold sm:text-sm ${isSuccess
+                                    ? "bg-emerald-100 text-emerald-700"
+                                    : "bg-red-100 text-red-700"
+                                }`}
+                        >
+                            {response.status} {response.statusText}
                         </span>
                     ) : (
-                        <span className="text-sm text-slate-400">
-                            Waiting for response
-                        </span>
+                        <span className="text-sm text-slate-400">Waiting for response</span>
                     )}
 
-                    <div className="flex items-center gap-2 text-sm text-slate-700">
-                        <Clock3 size={19} />
-                        {response ? `${duration} ms` : "—"}
+                    <div className="flex items-center gap-2 text-xs text-slate-700 sm:text-sm">
+                        <Clock3 size={17} />
+                        {response ? `${response.durationMs} ms` : "—"}
                     </div>
 
-                    <button type="button"
+                    <button
+                        type="button"
                         onClick={copyResponse}
-                        disabled={!response}
-                        className="rounded-lg p-2 text-slate-600 transition hover:bg-white hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-40"
-                        aria-label="Copy response"
-                        title="Copy response JSON">{copied ? <Check size={20} /> : <Copy size={20} />}
+                        disabled={!response || !formattedBody}
+                        className="ml-auto flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-white hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-40 sm:ml-0"
+                        aria-label="Copy response body"
+                        title="Copy response body"
+                    >
+                        {copied ? <Check size={18} /> : <Copy size={18} />}
                     </button>
-
                 </div>
             </div>
 
-            {/* Response Tabs */}
-            <div role="tablist" aria-label="Response views" className="flex gap-6 border-b border-slate-200 px-5">
+            <div
+                role="tablist"
+                aria-label="Response views"
+                className="horizontal-scroll-clean flex min-w-0 gap-3 overflow-x-auto border-b border-slate-200 px-3 sm:gap-6 sm:px-5"
+            >
                 {tabs.map((tab) => (
                     <button
                         key={tab}
@@ -152,63 +147,66 @@ function ResponseViewer({ response = null }) {
                         role="tab"
                         aria-selected={activeTab === tab}
                         onClick={() => setActiveTab(tab)}
-                        className={`border-b-2 px-2 py-4 text-sm font-medium transition ${activeTab === tab
-                            ? "border-blue-600 text-blue-600" : "border-transparent text-slate-600 hover:text-slate-900"}`}
+                        className={`min-h-11 shrink-0 border-b-2 px-2 py-3 text-sm font-medium transition ${activeTab === tab
+                                ? "border-blue-600 text-blue-600"
+                                : "border-transparent text-slate-600 hover:text-slate-900"
+                            }`}
                     >
                         {tab}
                     </button>
                 ))}
             </div>
 
-            {/* Response Content */}
-            <div className="min-h-72 overflow-x-auto bg-white">
-
+            <div className="min-h-64 min-w-0 overflow-x-auto bg-white sm:min-h-72">
                 {!response ? (
-                    <div className="flex min-h-72 items-center justify-center text-sm text-slate-400">
+                    <div className="flex min-h-64 items-center justify-center px-4 text-center text-sm text-slate-400 sm:min-h-72">
                         Send a request to see the response here.
                     </div>
                 ) : (
                     <>
-                        {/* JSON Tab */}
                         {activeTab === "JSON" && (
-                            formattedJson ? (
-                                <div className="p-4">
-                                    <JsonEditor value={formattedJson} readOnly={true} height="320px" language={responseLanguage} />
+                            formattedBody ? (
+                                <div className="min-w-0 p-2 sm:p-4">
+                                    <JsonEditor
+                                        value={formattedBody}
+                                        readOnly
+                                        height="320px"
+                                        language={responseLanguage}
+                                    />
                                 </div>
                             ) : (
-                                <div className="flex min-h-72 items-center justify-center text-sm text-slate-400">
+                                <div className="flex min-h-64 items-center justify-center px-4 text-center text-sm text-slate-400 sm:min-h-72">
                                     The response body is empty.
                                 </div>
                             )
                         )}
-                        {/* Headers Tab */}
-                        {activeTab === "Headers" && (
-                            <div className="space-y-3 p-5">
-                                {headerEntries.map(([key, value]) => (
-                                    <div key={key}
-                                        className="grid grid-cols-2 gap-4 border-b border-slate-100 pb-3 text-sm">
-                                        <span className="font-medium text-slate-700">
-                                            {key}
-                                        </span>
 
-                                        <span className="break-all text-slate-500">
-                                            {String(value)}
-                                        </span>
-                                    </div>
-                                ))}
+                        {activeTab === "Headers" && (
+                            <div className="space-y-3 p-3 sm:p-5">
+                                {responseHeaders.length > 0 ? (
+                                    responseHeaders.map(([key, value]) => (
+                                        <div
+                                            key={key}
+                                            className="grid min-w-0 grid-cols-1 gap-1 border-b border-slate-100 pb-3 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:gap-4"
+                                        >
+                                            <span className="break-all font-medium text-slate-700">{key}</span>
+                                            <span className="break-all text-slate-500">{String(value)}</span>
+                                        </div>
+                                    ))
+                                ) : (
+                                    <p className="text-sm text-slate-400">No response headers available.</p>
+                                )}
                             </div>
                         )}
-                        {/* Cookies Tab */}
+
                         {activeTab === "Cookies" && (
-                            <div className="p-8 text-center text-sm text-slate-500">
+                            <div className="p-5 text-center text-sm text-slate-500 sm:p-8">
                                 Cookie details aren't accessible in this browser-based version.
                             </div>
                         )}
                     </>
                 )}
-
             </div>
-
         </section>
     );
 }
