@@ -12,10 +12,7 @@ import { saveRequest, getCollectionRequests, getSavedRequest, renameSavedRequest
 import { getRequestHistory, removeHistoryEntry, clearRequestHistory, recordRequestHistory, } from "./services/historyService";
 import HistoryPanel from "./components/history/HistoryPanel";
 
-import EnvironmentPanel from "./components/environments/EnvironmentPanel";
-import { getEnvironments, getActiveEnvironment, createEnvironment, updateEnvironment, activateEnvironment, deleteEnvironment, } from "./services/environmentService";
-
-import { resolveRequestConfig, } from "./utils/resolveEnvironmentVariables";
+import { createCollectionExport, importCollectionFromJson, } from "./services/collectionTransferService";
 
 function App() {
   const [response, setResponse] = useState(null);
@@ -32,11 +29,6 @@ function App() {
   const [requestHistory, setRequestHistory] = useState([]);
   const [activeView, setActiveView] = useState("workspace");
 
-  const [environments, setEnvironments] = useState([]);
-  const [activeEnvironmentId, setActiveEnvironmentId] = useState(null);
-
-  const activeEnvironment =
-    environments.find((environment) => environment.id === activeEnvironmentId) ?? null;
 
   useEffect(() => {
     let isMounted = true;
@@ -60,33 +52,28 @@ function App() {
   }, []);
 
 
-
   async function handleSendRequest(config) {
-    const controller = new AbortController();
-
-    abortControllerRef.current = controller;
-
-    setIsLoading(true);
     setError("");
     setResponse(null);
 
+    const controller = new AbortController();
+
+    abortControllerRef.current = controller;
+    setIsLoading(true);
+
     let historyEntry = null;
-    let resolvedConfig;
 
     try {
-      resolvedConfig = resolveRequestConfig(config, activeEnvironment);
-
-      const result = await sendRequest(resolvedConfig, {
+      const result = await sendRequest(config, {
         signal: controller.signal,
       });
+
       setResponse(result);
 
-      // Prepare exactly one history record.
       historyEntry = {
         config,
         response: result,
       };
-
     } catch (error) {
       if (error.name === "AbortError") {
         setError("Request cancelled.");
@@ -102,9 +89,7 @@ function App() {
         config,
         error,
       };
-
     } finally {
-      // Save history exactly once.
       if (historyEntry) {
         try {
           await recordRequestHistory(historyEntry);
@@ -123,8 +108,6 @@ function App() {
       }
     }
   }
-
-
 
   function handleCancelRequest() {
     abortControllerRef.current?.abort();
@@ -299,84 +282,45 @@ function App() {
     setActiveView("workspace");
   }
 
-  useEffect(() => {
-    let isMounted = true;
 
-    async function loadEnvironments() {
-      try {
-        const [allEnvironments, activeEnvironment] =
-          await Promise.all([
-            getEnvironments(),
-            getActiveEnvironment(),
-          ]);
+  async function handleExportCollection(collectionId) {
+    try {
+      const { fileName, json } =
+        await createCollectionExport(collectionId);
 
-        if (isMounted) {
-          setEnvironments(allEnvironments);
-          setActiveEnvironmentId(activeEnvironment?.id ?? null);
-        }
-      } catch (error) {
-        console.error("Unable to load environments:", error);
-      }
+      const blob = new Blob([json], {
+        type: "application/json",
+      });
+
+      const downloadUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = downloadUrl;
+      link.download = fileName;
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.setTimeout(() => {
+        URL.revokeObjectURL(downloadUrl);
+      }, 1000);
+    } catch (error) {
+      console.error("Collection export failed:", error);
+      window.alert(error.message || "Unable to export collection.");
     }
+  }
 
-    loadEnvironments();
+  async function handleImportCollection(file) {
+    const importedCollection =
+      await importCollectionFromJson(file);
 
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  async function handleCreateEnvironment(name) {
-    const created = await createEnvironment({
-      name,
-      variables: [],
-    });
-
-    setEnvironments((current) => [
+    setCollections((current) => [
+      importedCollection,
       ...current,
-      created,
     ]);
 
-    return created;
-  }
-
-  async function handleUpdateEnvironment(id, updates) {
-    const updated = await updateEnvironment(id, updates);
-
-    setEnvironments((current) =>
-      current.map((environment) =>
-        environment.id === id ? updated : environment
-      )
-    );
-
-    return updated;
-  }
-
-  async function handleActivateEnvironment(id) {
-    const activated = await activateEnvironment(id);
-
-    setActiveEnvironmentId(activated.id);
-
-    setEnvironments((current) =>
-      current.map((environment) => ({
-        ...environment,
-        isActive: environment.id === activated.id,
-      }))
-    );
-
-    return activated;
-  }
-
-  async function handleDeleteEnvironment(id) {
-    await deleteEnvironment(id);
-
-    setEnvironments((current) =>
-      current.filter((environment) => environment.id !== id)
-    );
-
-    if (activeEnvironmentId === id) {
-      setActiveEnvironmentId(null);
-    }
+    return importedCollection;
   }
 
 
@@ -393,7 +337,8 @@ function App() {
         activeView={activeView}
         onOpenHistory={() => setActiveView("history")}
         onOpenWorkspace={() => setActiveView("workspace")}
-        onOpenEnvironments={() => setActiveView("environments")} />
+        onExportCollection={handleExportCollection}
+        onImportCollection={handleImportCollection} />
 
       <main className="min-w-0 flex-1 ml-64">
 
@@ -416,15 +361,6 @@ function App() {
               onDeleteHistory={handleDeleteHistory}
               onClearHistory={handleClearHistory}
             />
-          ) : activeView === "environments" ? (
-            <EnvironmentPanel
-              environments={environments}
-              activeEnvironmentId={activeEnvironmentId}
-              onCreateEnvironment={handleCreateEnvironment}
-              onUpdateEnvironment={handleUpdateEnvironment}
-              onActivateEnvironment={handleActivateEnvironment}
-              onDeleteEnvironment={handleDeleteEnvironment}
-            />
           ) : (
             <>
               <RequestBuilder key={requestEditorKey}
@@ -433,7 +369,8 @@ function App() {
                 onCancelRequest={handleCancelRequest}
                 isLoading={isLoading}
                 collections={collections}
-                onSaveRequest={handleSaveRequest} />
+                onSaveRequest={handleSaveRequest}
+              />
 
               {error && (
                 <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">

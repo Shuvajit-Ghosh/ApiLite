@@ -19,5 +19,10 @@ db.version(2).stores({
     environments: "++id, name, isActive, createdAt, updatedAt",
 });
 
+// Keep the old schema for upgrades, then remove the environments store in version 3.
+db.version(3).stores({
+    environments: null,
+});
+
 
 export default db;

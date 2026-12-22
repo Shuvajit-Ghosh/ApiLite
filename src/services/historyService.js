@@ -6,13 +6,15 @@ import {
     clearAllHistory,
 } from "../repositories/historyRepository";
 
-const SENSITIVE_KEYS =
-    /authorization|token|secret|password|api[_-]?key|cookie/i;
+const SENSITIVE_KEYS = /authorization|token|secret|password|passwd|session|jwt|api[_-]?key|cookie/i;
 
 // Remove sensitive query parameters from URLs
 function sanitizeUrl(url) {
     try {
         const parsedUrl = new URL(url);
+
+        parsedUrl.username = "";
+        parsedUrl.password = "";
 
         for (const key of [...parsedUrl.searchParams.keys()]) {
             if (SENSITIVE_KEYS.test(key)) {

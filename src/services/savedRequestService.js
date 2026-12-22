@@ -33,67 +33,102 @@ function validateRequestName(name) {
 }
 
 // Validate request configuration
+
 function validateRequestConfig(config) {
-    if (!config || typeof config !== "object") {
+    if (!config || typeof config !== "object" || Array.isArray(config)) {
         throw new Error("Invalid request configuration.");
     }
 
-    const method = config.method?.toUpperCase();
+    const method = String(config.method ?? "").toUpperCase();
 
     if (!ALLOWED_METHODS.includes(method)) {
-        throw new Error("Invalid HTTP method.");
+        throw new Error("Unsupported HTTP method.");
     }
 
-    if (!config.url?.trim()) {
-        throw new Error("Request URL cannot be empty.");
+    if (typeof config.url !== "string" || !config.url.trim()) {
+        throw new Error("Please provide a request URL.");
     }
+
+    let parsedUrl;
 
     try {
-        const url = new URL(config.url);
-
-        if (!["http:", "https:"].includes(url.protocol)) {
-            throw new Error();
-        }
+        parsedUrl = new URL(config.url.trim());
     } catch {
         throw new Error("Please provide a valid HTTP or HTTPS URL.");
+    }
+
+    if (!["http:", "https:"].includes(parsedUrl.protocol)) {
+        throw new Error("Only HTTP and HTTPS URLs are supported.");
+    }
+
+    if (config.params !== undefined && !Array.isArray(config.params)) {
+        throw new Error("Request parameters must be an array.");
+    }
+
+    if (config.headers !== undefined && !Array.isArray(config.headers)) {
+        throw new Error("Request headers must be an array.");
+    }
+
+    if (config.body !== undefined && typeof config.body !== "string") {
+        throw new Error("Request body must be text.");
+    }
+
+    if (method !== "GET" && config.body?.trim()) {
+        try {
+            JSON.parse(config.body);
+        } catch {
+            throw new Error("Request body must contain valid JSON.");
+        }
     }
 
     return method;
 }
 
-// Remove sensitive headers before saving
-function sanitizeHeaders(headers = []) {
-    const sensitiveHeaders = [
-        "authorization",
-        "proxy-authorization",
-        "cookie",
-        "set-cookie",
-        "x-api-key",
-        "api-key",
-        "x-auth-token",
-    ];
+const SENSITIVE_KEY_PATTERN =
+    /(^|_)(authorization|proxy_authorization|cookie|set_cookie|api_key|apikey|auth|token|access_token|refresh_token|client_secret|secret|password|passwd|session|jwt)(_|$)/;
 
-    return headers.filter(
-        ({ key }) =>
-            !sensitiveHeaders.includes(key?.trim().toLowerCase())
-    );
+function isSensitiveKey(key) {
+    const normalized = String(key ?? "")
+        .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_|_$/g, "");
+
+    return SENSITIVE_KEY_PATTERN.test(`_${normalized}_`);
+}
+
+function sanitizeUrl(value) {
+    const url = new URL(value);
+
+    // Do not persist credentials embedded in the URL.
+    url.username = "";
+    url.password = "";
+
+    for (const key of [...url.searchParams.keys()]) {
+        if (isSensitiveKey(key)) {
+            url.searchParams.delete(key);
+        }
+    }
+
+    return url.toString();
+}
+
+function sanitizeRows(rows = []) {
+    return (Array.isArray(rows) ? rows : [])
+        .filter((row) => row && !isSensitiveKey(row.key))
+        .map((row) => ({
+            ...(row.id ? { id: row.id } : {}),
+            key: String(row.key ?? ""),
+            value: String(row.value ?? ""),
+        }));
+}
+
+function sanitizeHeaders(headers = []) {
+    return sanitizeRows(headers);
 }
 
 function sanitizeParams(params = []) {
-    const sensitiveKeys = new Set([
-        "token",
-        "access_token",
-        "refresh_token",
-        "api_key",
-        "apikey",
-        "client_secret",
-        "password",
-    ]);
-
-    return params.filter(({ key }) => {
-        const normalizedKey = key?.trim().toLowerCase();
-        return !sensitiveKeys.has(normalizedKey);
-    });
+    return sanitizeRows(params);
 }
 
 // Get requests
@@ -131,7 +166,7 @@ export async function saveRequest({
         collectionId: collection.id,
         name: requestName,
         method,
-        url: config.url.trim(),
+        url: sanitizeUrl(config.url.trim()),
         params: sanitizeParams(config.params),
         headers: sanitizeHeaders(config.headers),
         body: config.body || "",

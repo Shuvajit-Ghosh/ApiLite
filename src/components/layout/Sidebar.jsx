@@ -1,7 +1,7 @@
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 
-import { Code2, Play, Folder, History, Settings, Plus, ChevronDown, ChevronRight, FileText, Pencil, Trash2, Globe} from "lucide-react";
+import { Code2, Play, Folder, History, Settings, Plus, ChevronDown, ChevronRight, FileText, Pencil, Trash2, Download, Upload } from "lucide-react";
 import CollectionModal from "../collections/CollectionModal";
 import RenameRequestModal from "../collections/RenameRequestModal";
 
@@ -17,7 +17,8 @@ function Sidebar({
     activeView,
     onOpenHistory,
     onOpenWorkspace,
-    onOpenEnvironments,
+    onExportCollection,
+    onImportCollection,
 }) {
     const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -26,6 +27,9 @@ function Sidebar({
 
     const [editingRequest, setEditingRequest] = useState(null);
     const [actionError, setActionError] = useState("");
+
+    const importInputRef = useRef(null);
+    const [actionMessage, setActionMessage] = useState("");
 
     async function handleToggleCollection(collectionId) {
         const isExpanded = Boolean(expandedCollections[collectionId]);
@@ -91,6 +95,28 @@ function Sidebar({
         }
     }
 
+    async function handleImportFileChange(event) {
+        const file = event.target.files?.[0];
+
+        if (!file) return;
+
+        try {
+            setActionError("");
+            setActionMessage("");
+
+            await onImportCollection(file);
+
+            setActionMessage("Collection imported successfully.");
+        } catch (error) {
+            setActionError(
+                error.message || "Unable to import collection."
+            );
+        } finally {
+            event.target.value = "";
+        }
+    }
+
+
     return (
         <>
             <aside className="flex h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-white px-4 py-5 fixed inset-y-0 left-0 z-20">
@@ -133,13 +159,35 @@ function Sidebar({
                             Collections
                         </h2>
 
-                        <button type="button"
-                            onClick={() => setIsModalOpen(true)}
-                            aria-label="Create collection"
-                            title="Create collection"
-                            className="rounded-md p-1 text-slate-500 transition hover:bg-blue-50 hover:text-blue-600">
-                            <Plus size={19} />
-                        </button>
+                        <div className="flex items-center gap-1">
+                            <input
+                                ref={importInputRef}
+                                type="file"
+                                accept=".json,application/json"
+                                className="hidden"
+                                onChange={handleImportFileChange}
+                            />
+
+                            <button
+                                type="button"
+                                onClick={() => importInputRef.current?.click()}
+                                aria-label="Import collection"
+                                title="Import collection"
+                                className="rounded-md p-1 text-slate-500 transition hover:bg-blue-50 hover:text-blue-600"
+                            >
+                                <Upload size={18} />
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => setIsModalOpen(true)}
+                                aria-label="Create collection"
+                                title="Create collection"
+                                className="rounded-md p-1 text-slate-500 transition hover:bg-blue-50 hover:text-blue-600"
+                            >
+                                <Plus size={19} />
+                            </button>
+                        </div>
                     </div>
 
                     <div className="space-y-2">
@@ -178,6 +226,16 @@ function Sidebar({
                                                 <span className="truncate">
                                                     {collection.name}
                                                 </span>
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={() => onExportCollection?.(collection.id)}
+                                                aria-label={`Export ${collection.name}`}
+                                                title="Export collection"
+                                                className="rounded-md p-2 text-slate-400 transition hover:bg-blue-50 hover:text-blue-600"
+                                            >
+                                                <Download size={16} />
                                             </button>
 
                                             {/* Delete Collection */}
@@ -285,6 +343,13 @@ function Sidebar({
                         <p role="alert" className="px-2 text-xs text-red-600">
                             {actionError}
                         </p>
+
+                    )}
+
+                    {actionMessage && (
+                        <p className="px-2 text-xs text-green-600">
+                            {actionMessage}
+                        </p>
                     )}
 
                 </div>
@@ -302,23 +367,12 @@ function Sidebar({
                         <span>History</span>
                     </button>
 
-                    <button
-                        type="button"
-                        onClick={onOpenEnvironments}
-                        className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition ${activeView === "environments"
-                                ? "bg-blue-50 text-blue-600"
-                                : "text-slate-600 hover:bg-slate-50"
-                            }`}
-                    >
-                        <Globe size={19} />
-                        <span>Environments</span>
-                    </button>
-
                     <button type="button"
                         className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-slate-600 transition hover:bg-slate-50">
                         <Settings size={19} />
                         <span>Settings</span>
                     </button>
+
 
                     {/* Status */}
                     <div className="mt-5 rounded-xl bg-slate-50 p-4">
