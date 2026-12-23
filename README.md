@@ -2,6 +2,8 @@
 
 ApiLite is a lightweight, browser-based API testing workspace built with React and JavaScript. It lets you send HTTP requests, inspect responses, organize saved requests into collections, review request history, and work with multiple request tabs.
 
+🚀 **Live Demo:** https://apilitee.pages.dev
+
 ## Requirements
 
 - Node.js 22.12 or newer
@@ -109,11 +111,3 @@ The following per-browser limits are centralized in `src/constants/limits.js`:
 | Headers per request | 50 |
 
 The interface and relevant service layers enforce these limits, including collection imports.
-
-## Tests and release checks
-
-Vitest tests cover HTTP request handling, collection management and transfer, saved requests, and request-tab persistence. Run the complete release check before pushing changes:
-
-```bash
-npm run check
-```
