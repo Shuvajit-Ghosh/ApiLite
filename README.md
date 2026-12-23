@@ -111,3 +111,9 @@ The following per-browser limits are centralized in `src/constants/limits.js`:
 | Headers per request | 50 |
 
 The interface and relevant service layers enforce these limits, including collection imports.
+
+## License
+
+ApiLite is licensed under the [MIT License](LICENSE).
+
+Copyright (c) 2026 Shuvajit-Ghosh
